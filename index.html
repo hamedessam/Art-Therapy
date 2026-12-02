@@ -361,6 +361,30 @@ a[href="#art-kits"]{ display:none; }
 .sponsor{ display:flex; align-items:center; justify-content:center; min-height:64px; color:var(--navy); font-family:var(--display); font-size:1.3rem; }
 .sponsor img{ max-height:64px; max-width:190px; object-fit:contain; filter:grayscale(1); opacity:.7; transition:filter .4s ease, opacity .4s ease; }
 .sponsor:hover img{ filter:none; opacity:1; }
+
+/* ===== workshop details: map link, how to book, videos, album ===== */
+.wk-maplink{ margin-left:8px; font-size:.82rem; font-weight:600; color:var(--green); text-decoration:underline; text-underline-offset:3px; white-space:nowrap; }
+.wk-howto{ margin:26px 0 6px; padding:18px 20px; border-radius:16px; background:var(--cream-2); border-left:4px solid var(--yellow); }
+.wk-howto h3{ font-family:var(--display); font-weight:500; font-size:1.15rem; color:var(--navy); margin:0 0 8px; }
+.wk-howto p{ margin:0 0 .6em; color:#455073; }
+.wk-videos{ margin-top:30px; }
+.wk-videos h3{ font-family:var(--display); font-weight:500; font-size:1.3rem; color:var(--navy); margin:0 0 14px; }
+.wk-vgrid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:14px; }
+.wk-vid{ position:relative; display:block; width:100%; aspect-ratio:16/9; border:none; padding:0; border-radius:16px; overflow:hidden; background:var(--navy-deep); cursor:pointer; }
+.wk-vid img{ width:100%; height:100%; object-fit:cover; display:block; opacity:.9; transition:transform .5s var(--ease); }
+.wk-vid:hover img{ transform:scale(1.04); }
+.wk-vph{ position:absolute; left:14px; top:12px; color:var(--cream); font-family:var(--display); font-size:1.05rem; opacity:.85; }
+.wk-play{ position:absolute; left:50%; top:50%; width:54px; height:54px; transform:translate(-50%,-50%); border-radius:50%; background:rgba(255,253,248,.94); }
+.wk-play::after{ content:""; position:absolute; left:21px; top:16px; border-left:16px solid var(--navy); border-top:11px solid transparent; border-bottom:11px solid transparent; }
+.wk-play.sm{ position:relative; left:auto; top:auto; transform:none; width:34px; height:34px; flex:none; background:var(--navy); }
+.wk-play.sm::after{ left:13px; top:9px; border-left:12px solid var(--cream); border-top:8px solid transparent; border-bottom:8px solid transparent; }
+.wk-vtitle{ position:absolute; left:0; right:0; bottom:0; padding:22px 12px 10px; background:linear-gradient(transparent,rgba(10,27,66,.8)); color:var(--white); font-size:.82rem; font-weight:600; text-align:left; }
+.wk-vframe{ aspect-ratio:16/9; border-radius:16px; overflow:hidden; background:#000; }
+.wk-vframe iframe{ width:100%; height:100%; border:0; display:block; }
+.wk-vlink{ display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:16px; background:var(--white); border:1.5px solid rgba(17,44,100,.16); color:var(--navy); font-weight:600; transition:border-color .3s, background .3s; }
+.wk-vlink:hover{ border-color:var(--navy); background:var(--cream-2); }
+.wk-vlink small{ margin-left:auto; color:#7580a0; font-weight:500; }
+.wk-album-row{ margin-top:26px; }
 </style>
 </head>
 <body>
@@ -831,15 +855,42 @@ a[href="#art-kits"]{ display:none; }
     return { day:('0'+d.getDate()).slice(-2), num:d.getDate(), mon:MONTHS_SHORT[d.getMonth()], wd:WEEKDAYS[d.getDay()],
              long:WEEKDAYS[d.getDay()]+', '+d.getDate()+' '+MONTHS_LONG[d.getMonth()]+' '+d.getFullYear() };
   }
+  function safeUrl(u){ return (typeof u === 'string' && /^https?:\/\/\S+$/i.test(u.trim())) ? u.trim() : ''; }
+  function isFull(w){ return typeof w.seats === 'number' && w.seats <= 0; }
+  function bookLabel(w){ return isFull(w) ? 'Join waitlist' : 'Book Now'; }
   function bookHref(w){
+    var link = safeUrl(w.bookingUrl);
+    if(link && !isFull(w)){ return link; }
     var f = wkDate(w);
-    var msg = 'أهلاً، حابب أحجز مكان في ورشة ' + w.name + ' يوم ' + f.wd + ' ' + f.num + ' ' + f.mon;
+    var msg = (isFull(w) ? 'أهلاً، حابب أنضم لقائمة الانتظار في ورشة ' : 'أهلاً، حابب أحجز مكان في ورشة ') + w.name + ' يوم ' + f.wd + ' ' + f.num + ' ' + f.mon;
     return 'https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(msg);
   }
   function seatsLine(w){
     if(typeof w.seats !== 'number') return '';
+    if(w.seats <= 0){ return '<span class="wk-seats low"><span class="wk-seats-dot"></span>Fully booked</span>'; }
     var low = w.seats <= 5;
     return '<span class="wk-seats '+(low?'low':'ok')+'"><span class="wk-seats-dot"></span>'+(low ? 'Only '+w.seats+' seats left' : w.seats+' seats open')+'</span>';
+  }
+  function parseVideo(url){
+    var u = safeUrl(url); if(!u){ return null; }
+    var m = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    if(m){ return { type:'yt', id:m[1], url:u }; }
+    m = u.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+    if(m){ return { type:'vimeo', id:m[1], url:u }; }
+    return { type:'link', url:u };
+  }
+  function videoHtml(list){
+    if(!list || !list.length){ return ''; }
+    var items = list.map(function(v){
+      var o = parseVideo(typeof v === 'string' ? v : v.url); if(!o){ return ''; }
+      var title = (v && typeof v === 'object' && v.title) ? v.title : '';
+      var cap = title ? '<span class="wk-vtitle">'+esc(title)+'</span>' : '';
+      if(o.type === 'yt'){ return '<button type="button" class="wk-vid" data-kind="yt" data-id="'+o.id+'" aria-label="Play video'+(title ? ': '+esc(title) : '')+'"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/'+o.id+'/hqdefault.jpg"><span class="wk-play"></span>'+cap+'</button>'; }
+      if(o.type === 'vimeo'){ return '<button type="button" class="wk-vid" data-kind="vimeo" data-id="'+o.id+'" aria-label="Play video'+(title ? ': '+esc(title) : '')+'"><span class="wk-vph">Vimeo</span><span class="wk-play"></span>'+cap+'</button>'; }
+      var host = ''; try{ host = new URL(o.url).hostname.replace(/^www\./, ''); }catch(err){}
+      return '<a class="wk-vlink" href="'+esc(o.url)+'" target="_blank" rel="noopener"><span class="wk-play sm"></span><span>'+esc(title || 'Watch video')+'</span><small>'+esc(host)+' ↗</small></a>';
+    }).join('');
+    return items ? '<div class="wk-videos"><h3>Videos</h3><div class="wk-vgrid">'+items+'</div></div>' : '';
   }
   var priceSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.1 0-2-.4-2.5-1.2M12 6.5V8m0 8v1.5"/></svg>';
   var chevSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>';
@@ -870,7 +921,7 @@ a[href="#art-kits"]{ display:none; }
       '<div class="wk-info"><h4>'+esc(w.name)+'</h4><div class="wk-meta">'+meta+'</div></div>'+
       '<div class="wk-actions">'+
         (done ? '<span class="btn btn-ghost btn-sm">View recap</span>'
-              : '<a class="btn btn-primary btn-sm" href="'+bookHref(w)+'" target="_blank" rel="noopener">Book Now</a>')+
+              : '<a class="btn btn-primary btn-sm" href="'+bookHref(w)+'" target="_blank" rel="noopener">'+bookLabel(w)+'</a>')+
         '<span class="wk-chevron">'+chevSvg+'</span>'+
       '</div>';
     var bookBtn = row.querySelector('a.btn');
@@ -933,10 +984,17 @@ a[href="#art-kits"]{ display:none; }
         '</div>';
     }
 
-    var facts = [['Date', f.long], ['Time', w.time || (done ? '' : 'To be announced')], ['Location', w.location], ['Instructor', w.instructor],
-                 ['Seats', (!done && typeof w.seats === 'number') ? (w.seats <= 5 ? 'Only '+w.seats+' seats left' : w.seats+' seats open') : ''], ['Price', w.price]]
-      .filter(function(x){ return x[1]; })
-      .map(function(x){ return '<div><dt>'+x[0]+'</dt><dd>'+esc(x[1])+'</dd></div>'; }).join('');
+    var mapLink = safeUrl(w.mapUrl);
+    var mapA = mapLink ? '<a class="wk-maplink" href="'+esc(mapLink)+'" target="_blank" rel="noopener">Open in Maps ↗</a>' : '';
+    var factRows = [['Date', esc(f.long)], ['Time', esc(w.time || (done ? '' : 'To be announced'))],
+                    ['Location', (w.location ? esc(w.location) + (mapA ? ' ' : '') : '') + mapA], ['Instructor', esc(w.instructor)],
+                    ['Seats', (!done && typeof w.seats === 'number') ? esc(w.seats <= 0 ? 'Fully booked' : (w.seats <= 5 ? 'Only '+w.seats+' seats left' : w.seats+' seats open')) : ''],
+                    ['Price', esc(w.price)]];
+    (w.extras || []).forEach(function(x){ if(x && x.label && x.value){ factRows.push([esc(x.label), esc(x.value)]); } });
+    var facts = factRows.filter(function(x){ return x[1]; }).map(function(x){ return '<div><dt>'+x[0]+'</dt><dd>'+x[1]+'</dd></div>'; }).join('');
+    var howTo = (!done && w.howToBook) ? '<div class="wk-howto"><h3>How to book</h3>'+String(w.howToBook).split(/\n\s*\n/).filter(Boolean).map(function(p){ return '<p>'+esc(p).replace(/\n/g,'<br>')+'</p>'; }).join('')+'</div>' : '';
+    var albumLink = safeUrl(w.albumUrl);
+    var album = albumLink ? '<div class="wk-album-row"><a class="btn btn-ghost" href="'+esc(albumLink)+'" target="_blank" rel="noopener">See all photos ↗</a></div>' : '';
 
     var desc = (w.description || '').split(/\n\s*\n/).filter(Boolean).map(function(p){ return '<p>'+esc(p).replace(/\n/g,'<br>')+'</p>'; }).join('');
     var recapNote = (done && !wkImgs.length) ? '<p class="wk-note">Photos from this workshop will be added soon.</p>' : '';
@@ -946,14 +1004,23 @@ a[href="#art-kits"]{ display:none; }
         '<span class="wk-badge'+(done?' done':'')+'">'+(done ? 'Completed' : 'Upcoming workshop')+'</span>'+
         '<h2 id="wkModalTitle">'+esc(w.name)+'</h2>'+
         '<dl class="wk-facts">'+facts+'</dl>'+
-        '<div class="wk-desc">'+desc+recapNote+'</div>'+
+        '<div class="wk-desc">'+desc+recapNote+'</div>'+howTo+videoHtml(w.videos)+album+
       '</div>';
 
     wkBar.innerHTML = done
       ? '<span class="wk-bar-info">This workshop has been completed — thank you to everyone who joined.</span><button class="btn btn-ghost" data-close>See upcoming workshops</button>'
-      : '<span class="wk-bar-info"><b>'+esc(f.wd)+', '+f.num+' '+f.mon+'</b>'+(w.location ? ' · '+esc(w.location) : '')+(w.price ? ' · '+esc(w.price) : '')+'</span><a class="btn btn-primary" href="'+bookHref(w)+'" target="_blank" rel="noopener">Book Now</a>';
+      : '<span class="wk-bar-info"><b>'+esc(f.wd)+', '+f.num+' '+f.mon+'</b>'+(w.location ? ' · '+esc(w.location) : '')+(w.price ? ' · '+esc(w.price) : '')+'</span><a class="btn btn-primary" href="'+bookHref(w)+'" target="_blank" rel="noopener">'+bookLabel(w)+'</a>';
 
     wkBody.querySelectorAll('.wk-thumbs button').forEach(function(b, bi){ b.addEventListener('click', function(){ showImg(bi); }); });
+    wkBody.querySelectorAll('.wk-vid').forEach(function(b){
+      b.addEventListener('click', function(){
+        var id = b.getAttribute('data-id'), kind = b.getAttribute('data-kind');
+        var src = kind === 'yt' ? 'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&rel=0' : 'https://player.vimeo.com/video/'+id+'?autoplay=1';
+        var box = document.createElement('div'); box.className = 'wk-vframe';
+        box.innerHTML = '<iframe src="'+src+'" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Workshop video"></iframe>';
+        b.replaceWith(box);
+      });
+    });
     var pv = wkBody.querySelector('.wk-nav.prev'), nx = wkBody.querySelector('.wk-nav.next');
     if(pv){ pv.addEventListener('click', function(){ showImg(wkIdx-1); }); }
     if(nx){ nx.addEventListener('click', function(){ showImg(wkIdx+1); }); }
@@ -980,6 +1047,7 @@ a[href="#art-kits"]{ display:none; }
   function hideWorkshop(){
     if(!wkModal.classList.contains('open')) return;
     wkModal.classList.remove('open');
+    wkBody.querySelectorAll('iframe').forEach(function(fr){ fr.remove(); });
     wkModal.setAttribute('aria-hidden','true');
     document.body.style.overflow = '';
     if(/^#w-/.test(location.hash)){ history.replaceState(null, '', '#workshops'); }
